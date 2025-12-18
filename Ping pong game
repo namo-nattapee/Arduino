@@ -1,0 +1,110 @@
+//ping pong game code!
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+
+#define SCREEN_WIDTH 128
+#define SCREEN_HEIGHT 64
+#define OLED_RESET    -1
+Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
+
+// Button Pin
+const int BUTTON_PIN = 2;
+
+// Game Variables
+int ballX = 64, ballY = 32;
+int ballDX = 2, ballDY = 2;
+int paddleY = 22;
+const int paddleHeight = 20;
+const int paddleWidth = 4;
+int score = 0;
+
+void setup() {
+  pinMode(BUTTON_PIN, INPUT_PULLUP);
+  
+  if(!display.begin(SSD1306_SWITCHCAPVCC, 0x3C)) { 
+    for(;;); // Don't proceed, loop forever
+  }
+  
+  display.clearDisplay();
+  display.setTextSize(1);
+  display.setTextColor(WHITE);
+}
+
+void loop() {
+  // 1. Handle Input (Button moves paddle down, releases moves it up)
+  if (digitalRead(BUTTON_PIN) == LOW) {
+    paddleY += 3;
+  } else {
+    paddleY -= 3;
+  }
+
+  // Keep paddle on screen
+  if (paddleY < 0) paddleY = 0;
+  if (paddleY > SCREEN_HEIGHT - paddleHeight) paddleY = SCREEN_HEIGHT - paddleHeight;
+
+  // 2. Move Ball
+  ballX += ballDX;
+  ballY += ballDY;
+
+  // Wall Collision (Top/Bottom)
+  if (ballY <= 0 || ballY >= SCREEN_HEIGHT - 2) {
+    ballDY = -ballDY;
+  }
+
+  // Wall Collision (Right)
+  if (ballX >= SCREEN_WIDTH - 2) {
+    ballDX = -ballDX;
+  }
+
+  // Paddle Collision (Left)
+  if (ballX <= paddleWidth) {
+    if (ballY >= paddleY && ballY <= paddleY + paddleHeight) {
+      ballDX = -ballDX;
+      score++;
+      // Speed up slightly every hit
+      if(score % 2 == 0) ballDX++; 
+    } else {
+      gameOver();
+    }
+  }
+
+  drawGame();
+  delay(10);
+}
+
+void drawGame() {
+  display.clearDisplay();
+  
+  // Draw Paddle
+  display.fillRect(0, paddleY, paddleWidth, paddleHeight, WHITE);
+  
+  // Draw Ball
+  display.fillRect(ballX, ballY, 3, 3, WHITE);
+  
+  // Draw Score
+  display.setCursor(80, 0);
+  display.print("Score: ");
+  display.print(score);
+  
+  display.display();
+}
+
+void gameOver() {
+  display.clearDisplay();
+  display.setTextSize(2);
+  display.setCursor(10, 20);
+  display.print("GAME OVER");
+  display.setTextSize(1);
+  display.setCursor(35, 45);
+  display.print("Score: ");
+  display.print(score);
+  display.display();
+  
+  delay(2000);
+  
+  // Reset Game
+  ballX = 64; ballY = 32;
+  ballDX = 2; ballDY = 2;
+  score = 0;
+}
