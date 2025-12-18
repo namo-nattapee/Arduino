@@ -1,0 +1,88 @@
+//This is a trashbin code!
+#include <Servo.h>
+
+// --- Pin Definitions ---
+const int TRIG_PIN  = 9;    // Ultrasonic Sensor Trig pin
+const int ECHO_PIN  = 8;    // Ultrasonic Sensor Echo pin
+const int SERVO_PIN = 10;   // Servo Signal pin (PWM)
+
+// --- Configuration Parameters ---
+const int THRESHOLD_DIST = 25;   // Detection distance in cm
+const int OPEN_ANGLE     = 100;  // Angle when lid is OPEN (0-180)
+const int CLOSE_ANGLE    = 0;    // Angle when lid is CLOSED (0-180)
+const int OPEN_SPEED     = 5;    // Delay in ms (lower is faster)
+const int CLOSE_SPEED    = 15;   // Slower close for safety/softness
+const int WAIT_TIME      = 4000; // Time lid stays open (4 seconds)
+
+Servo myServo;
+int currentPos = 0; // Tracks the current position of the servo
+
+void setup() {
+  // Initialize Serial Monitor for debugging
+  Serial.begin(9600);
+  
+  // Initialize Pins
+  pinMode(TRIG_PIN, OUTPUT);
+  pinMode(ECHO_PIN, INPUT);
+  
+  // Attach Servo and set to initial closed position
+  myServo.attach(SERVO_PIN);
+  myServo.write(CLOSE_ANGLE);
+  currentPos = CLOSE_ANGLE;
+  
+  Serial.println("--- Smart Trash Can System Online ---");
+}
+
+void loop() {
+  long distance = readDistance();
+  
+  // Debugging: Print distance to Serial Monitor
+  Serial.print("Distance: ");
+  Serial.print(distance);
+  Serial.println(" cm");
+
+  // Trigger Logic
+  if (distance > 0 && distance < THRESHOLD_DIST) {
+    Serial.println(">> Object Detected: Opening...");
+    openLid();
+    delay(WAIT_TIME);
+    Serial.println(">> Closing...");
+    closeLid();
+  }
+
+  delay(200); // Small delay to stabilize the sensor
+}
+
+// --- Function: Get distance from Ultrasonic Sensor ---
+long readDistance() {
+  digitalWrite(TRIG_PIN, LOW);
+  delayMicroseconds(2);
+  digitalWrite(TRIG_PIN, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(TRIG_PIN, LOW);
+  
+  long duration = pulseIn(ECHO_PIN, HIGH);
+  long cm = duration * 0.034 / 2;
+  
+  // Filter out ghost readings (0 often means out of range)
+  if (cm == 0) return 999; 
+  return cm;
+}
+
+// --- Function: Smooth Opening ---
+void openLid() {
+  for (int i = currentPos; i <= OPEN_ANGLE; i++) {
+    myServo.write(i);
+    currentPos = i;
+    delay(OPEN_SPEED);
+  }
+}
+
+// --- Function: Smooth Closing ---
+void closeLid() {
+  for (int i = currentPos; i >= CLOSE_ANGLE; i--) {
+    myServo.write(i);
+    currentPos = i;
+    delay(CLOSE_SPEED);
+  }
+}
